@@ -1,7 +1,7 @@
 /jailbreak/repository/{repositorySlug}/packages:
   get:
     summary: Repository Packages
-    description: Retrieve a repository's packages by its slug or alias, in any case. Every version is returned unless latest is set.
+    description: Retrieve a repository's packages by its slug or alias, in any case. Every version is returned unless latest is set, including versions the repository no longer lists, which have removed_at set.
     operationId: repository-packages
     tags:
       - lookup
@@ -32,6 +32,10 @@
                   type: string
                   enum:
                     - 200 OK
+                message:
+                  type: string
+                  deprecated: true
+                  description: Same as status, kept for clients that read the original field name
                 date:
                   type: string
                   format: date-time

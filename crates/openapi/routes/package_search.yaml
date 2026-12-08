@@ -1,7 +1,7 @@
 /jailbreak/package/search:
   get:
     summary: Package Search
-    description: Search packages by name, identifier, description, author and section, tolerating prefixes and typos. Results are ranked by relevance, popularity and repository tier, with one result per package; architectures lists every architecture it is available for.
+    description: Search packages by name, identifier, description, author and section, tolerating prefixes and typos. Results are ranked by relevance, popularity and repository tier, with one result per architecture unless unique is set; architectures lists every architecture a package is available for.
     operationId: package-search
     tags:
       - search
@@ -24,6 +24,13 @@
           default: 100
           minimum: 1
           maximum: 250
+      - name: unique
+        in: query
+        description: Return each package once, choosing its best architecture, instead of one result per architecture
+        required: false
+        schema:
+          type: boolean
+          default: false
       - name: page
         in: query
         description: Pagination number (starting from 1)
@@ -44,6 +51,10 @@
                   type: string
                   enum:
                     - 200 OK
+                message:
+                  type: string
+                  deprecated: true
+                  description: Same as status, kept for clients that read the original field name
                 date:
                   type: string
                   format: date-time

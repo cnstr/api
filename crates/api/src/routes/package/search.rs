@@ -11,6 +11,7 @@ pub struct SearchParams {
 	q: Option<String>,
 	limit: Option<u8>,
 	page: Option<u8>,
+	unique: Option<bool>,
 }
 
 // Ranking happens entirely in SQL so pages stay consistent with each other.
@@ -23,9 +24,11 @@ pub struct SearchParams {
 // orders packages of similar relevance without burying exact matches.
 // tier: lower repository quality numbers are more trusted.
 //
-// Each package appears once. Dedupe already hid worse copies from other
-// repositories, so what's left is one row per architecture; the best is kept
-// (same order as package lookup) and the rest are listed in architectures.
+// By default every architecture is its own row, as shipped clients (Sileo)
+// pick the one matching the device. With unique=true each package appears
+// once: dedupe already hid worse copies from other repositories, so the best
+// architecture row is kept (same order as package lookup). Either way,
+// architectures lists every architecture the package is available for.
 const SEARCH_QUERY: &str = r#"
 	WITH input AS (
 		SELECT
@@ -37,7 +40,11 @@ const SEARCH_QUERY: &str = r#"
 			package.*,
 			package.package_id AS package,
 			package.quality AS "repositoryTier",
+			package.quality AS repositorytier,
 			package.sileo_depiction AS "sileoDepiction",
+			package.sileo_depiction AS sileodepiction,
+			package.icon_url AS icon,
+			package.header_url AS header,
 			coalesce(package_stats.downloads_30d, 0) AS downloads,
 			(
 				(
@@ -77,10 +84,10 @@ const SEARCH_QUERY: &str = r#"
 			)
 	),
 	best AS (
-		SELECT DISTINCT ON (package_id) *
+		SELECT DISTINCT ON (CASE WHEN $5 THEN package_id ELSE id END) *
 		FROM matched
 		ORDER BY
-			package_id,
+			CASE WHEN $5 THEN package_id ELSE id END,
 			rank DESC,
 			quality ASC,
 			(architecture = 'iphoneos-arm64') DESC,
@@ -95,7 +102,7 @@ const SEARCH_QUERY: &str = r#"
 			WHERE matched.package_id = best.package_id
 		) AS architectures
 	FROM best
-	ORDER BY rank DESC, package_id
+	ORDER BY rank DESC, package_id, architecture
 	LIMIT $3 OFFSET $4
 "#;
 
@@ -161,7 +168,10 @@ pub async fn search(query: Query<SearchParams>) -> impl IntoResponse {
 	};
 
 	let rows = match pg_client
-		.query(SEARCH_QUERY, &[&q, &tsquery, &(limit as i64), &offset])
+		.query(
+			SEARCH_QUERY,
+			&[&q, &tsquery, &(limit as i64), &offset, &query.unique.unwrap_or(false)],
+		)
 		.await
 	{
 		Ok(rows) => rows,
@@ -218,7 +228,7 @@ pub async fn search_healthy() -> bool {
 
 	let tsquery = prefix_tsquery("crane");
 	pg_client
-		.query(SEARCH_QUERY, &[&"crane", &tsquery, &1_i64, &0_i64])
+		.query(SEARCH_QUERY, &[&"crane", &tsquery, &1_i64, &0_i64, &false])
 		.await
 		.is_ok()
 }

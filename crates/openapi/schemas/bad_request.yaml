@@ -2,9 +2,13 @@
 schema_name: BadRequest
 schema:
   status: 400 Bad Request
+  message: 400 Bad Request
   date: '2026-12-08T08:34:05.627525+00:00'
   error: "Missing query parameter: 'q'"
 descriptions:
   status: The HTTP status code and reason
+  message: Same as status, kept for clients that read the original field name
   date: The date and time of the error
   error: What was wrong with the request
+deprecated:
+  - message

@@ -72,6 +72,7 @@ pub async fn search(query: Query<SearchParams>) -> impl IntoResponse {
 								repository.id AS slug,
 								repository.quality AS tier,
 								repository.bootstrap AS \"isBootstrap\",
+								repository.bootstrap AS isbootstrap,
 								ts_rank(search_vector, plainto_tsquery('simple', $1)) AS rank
 							FROM repository
 							WHERE

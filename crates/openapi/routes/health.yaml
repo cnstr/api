@@ -17,6 +17,10 @@
                   type: string
                   enum:
                     - 200 OK
+                message:
+                  type: string
+                  deprecated: true
+                  description: Same as status, kept for clients that read the original field name
                     - 500 Internal Server Error
                 date:
                   type: string

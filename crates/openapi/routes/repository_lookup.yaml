@@ -25,6 +25,10 @@
                   type: string
                   enum:
                     - 200 OK
+                message:
+                  type: string
+                  deprecated: true
+                  description: Same as status, kept for clients that read the original field name
                 date:
                   type: string
                   format: date-time

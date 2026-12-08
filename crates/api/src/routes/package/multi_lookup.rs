@@ -33,7 +33,21 @@ pub async fn multi_lookup(query: Query<MultiLookupParams>) -> impl IntoResponse 
 			match pg_client
 				.query(
 					"
-                        SELECT package.*, repository.bootstrap
+                        SELECT
+                            package.*,
+                            repository.bootstrap,
+                            package.package_id AS package,
+                            package.quality AS \"repositoryTier\",
+                            package.quality AS repositorytier,
+                            package.sileo_depiction AS \"sileoDepiction\",
+                            package.sileo_depiction AS sileodepiction,
+                            package.icon_url AS icon,
+                            package.header_url AS header,
+                            (to_jsonb(repository) || jsonb_build_object(
+                                'slug', repository.id,
+                                'tier', repository.quality,
+                                'isBootstrap', repository.bootstrap
+                            )) AS repository
                         FROM package
                         LEFT JOIN
                             repository ON
@@ -117,8 +131,14 @@ pub async fn multi_lookup(query: Query<MultiLookupParams>) -> impl IntoResponse 
 			})
 			.map(|package| {
 				let repository_id: String = package.get("repository_id");
+
+				// Shipped clients decode this object, and row_to_value skips jsonb
+				let repository: Option<Value> = package.get("repository");
+				let mut value = row_to_value(package);
+				value["repository"] = repository.unwrap_or(Value::Null);
+
 				return merge_json(
-					row_to_value(package),
+					value,
 					json!({
 						"refs": {
 							"repo": format!("{}/jailbreak/repository/{}", api_endpoint(), repository_id)
