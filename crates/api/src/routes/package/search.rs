@@ -24,11 +24,15 @@ pub struct SearchParams {
 // orders packages of similar relevance without burying exact matches.
 // tier: lower repository quality numbers are more trusted.
 //
+// A package is ranked by its best scoring copy, but its copies are ordered by
+// source (repository tier, then rootless, then slug), the same choice package
+// lookup and multi lookup make. Scores differ between copies only because of
+// their descriptions, which shouldn't decide where a package comes from.
+//
 // By default every architecture is its own row, as shipped clients (Sileo)
-// pick the one matching the device. With unique=true each package appears
-// once: dedupe already hid worse copies from other repositories, so the best
-// architecture row is kept (same order as package lookup). Either way,
-// architectures lists every architecture the package is available for.
+// take the first copy that suits the device. With unique=true only each
+// package's preferred copy is returned. Either way, architectures lists every
+// architecture the package is available for.
 const SEARCH_QUERY: &str = r#"
 	WITH input AS (
 		SELECT
@@ -64,7 +68,7 @@ const SEARCH_QUERY: &str = r#"
 					WHEN 3 THEN 1.0
 					ELSE 0.5
 				END
-			)::float8 AS rank,
+			)::float8 AS copy_rank,
 			(to_jsonb(repository) || jsonb_build_object(
 				'slug', repository.id,
 				'tier', repository.quality,
@@ -83,28 +87,30 @@ const SEARCH_QUERY: &str = r#"
 				OR input.raw <% lower(package.name)
 			)
 	),
-	best AS (
-		SELECT DISTINCT ON (CASE WHEN $5 THEN package_id ELSE id END) *
+	ordered AS (
+		SELECT
+			matched.*,
+			max(copy_rank) OVER (PARTITION BY package_id) AS rank,
+			row_number() OVER (
+				PARTITION BY package_id
+				ORDER BY
+					quality ASC,
+					(architecture = 'iphoneos-arm64') DESC,
+					repository_id,
+					architecture
+			) AS source_order,
+			array_agg(architecture) OVER (PARTITION BY package_id) AS architectures
 		FROM matched
-		ORDER BY
-			CASE WHEN $5 THEN package_id ELSE id END,
-			rank DESC,
-			quality ASC,
-			(architecture = 'iphoneos-arm64') DESC,
-			repository_id,
-			architecture
 	)
-	SELECT
-		best.*,
-		(
-			SELECT array_agg(DISTINCT matched.architecture ORDER BY matched.architecture)
-			FROM matched
-			WHERE matched.package_id = best.package_id
-		) AS architectures
-	FROM best
-	ORDER BY rank DESC, package_id, architecture
+	SELECT *
+	FROM ordered
+	WHERE $5 = false OR source_order = 1
+	ORDER BY rank DESC, package_id, source_order
 	LIMIT $3 OFFSET $4
 "#;
+
+// Internal ranking columns that were never part of the response
+const HIDDEN_COLUMNS: [&str; 2] = ["copy_rank", "source_order"];
 
 /// Turns free text into an AND of prefix matches, so "new ter" finds
 /// "NewTerm". Only alphanumerics survive, which keeps to_tsquery from
@@ -192,8 +198,21 @@ pub async fn search(query: Query<SearchParams>) -> impl IntoResponse {
 
 			// row_to_value skips jsonb, so attach the repository by hand
 			let repository: Value = row.get("repository");
+			let architectures: Vec<String> = row.get("architectures");
 			let mut value = row_to_value(row);
 			value["repository"] = repository;
+
+			// One entry per architecture row, so dedupe while keeping order
+			let mut unique_architectures = architectures;
+			unique_architectures.sort();
+			unique_architectures.dedup();
+			value["architectures"] = json!(unique_architectures);
+
+			if let Some(object) = value.as_object_mut() {
+				for column in HIDDEN_COLUMNS {
+					object.remove(column);
+				}
+			}
 
 			merge_json(
 				value,
