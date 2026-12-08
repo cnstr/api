@@ -128,6 +128,9 @@ pub fn row_to_value(row: &Row) -> Value {
 			Type::TEXT | Type::VARCHAR => row
 				.get::<usize, Option<String>>(i)
 				.map_or(Value::Null, Into::into),
+			Type::TEXT_ARRAY | Type::VARCHAR_ARRAY => row
+				.get::<usize, Option<Vec<String>>>(i)
+				.map_or(Value::Null, Into::into),
 			_ => Value::Null,
 		};
 

@@ -22,55 +22,80 @@ pub struct SearchParams {
 // popularity: package_stats.popularity is ln(1 + recent downloads), so it
 // orders packages of similar relevance without burying exact matches.
 // tier: lower repository quality numbers are more trusted.
+//
+// Each package appears once. Dedupe already hid worse copies from other
+// repositories, so what's left is one row per architecture; the best is kept
+// (same order as package lookup) and the rest are listed in architectures.
 const SEARCH_QUERY: &str = r#"
 	WITH input AS (
 		SELECT
 			$1::text AS raw,
 			to_tsquery('simple', $2::text) AS tsq
+	),
+	matched AS (
+		SELECT
+			package.*,
+			package.package_id AS package,
+			package.quality AS "repositoryTier",
+			package.sileo_depiction AS "sileoDepiction",
+			coalesce(package_stats.downloads_30d, 0) AS downloads,
+			(
+				(
+					CASE
+						WHEN lower(package.name) = input.raw OR lower(package.package_id) = input.raw THEN 1.0
+						WHEN substring(lower(package.package_id) FROM '[^.]+$') = input.raw THEN 0.8
+						WHEN starts_with(lower(package.name), input.raw) THEN 0.6
+						ELSE 0.0
+					END
+					+ coalesce(ts_rank_cd(package.search_vector, input.tsq, 32), 0.0)
+					+ 0.5 * word_similarity(input.raw, lower(coalesce(package.name, '')))
+				)
+				* (1.0 + 0.25 * coalesce(package_stats.popularity, 0.0))
+				* CASE package.quality
+					WHEN 1 THEN 1.2
+					WHEN 2 THEN 1.1
+					WHEN 3 THEN 1.0
+					ELSE 0.5
+				END
+			)::float8 AS rank,
+			(to_jsonb(repository) || jsonb_build_object(
+				'slug', repository.id,
+				'tier', repository.quality,
+				'isBootstrap', repository.bootstrap
+			)) AS repository
+		FROM package
+		CROSS JOIN input
+		JOIN repository ON repository.id = package.repository_id
+		LEFT JOIN package_stats ON package_stats.package_id = package.package_id
+		WHERE
+			package.visible
+			AND package.latest_version
+			AND repository.visible
+			AND (
+				package.search_vector @@ input.tsq
+				OR input.raw <% lower(package.name)
+			)
+	),
+	best AS (
+		SELECT DISTINCT ON (package_id) *
+		FROM matched
+		ORDER BY
+			package_id,
+			rank DESC,
+			quality ASC,
+			(architecture = 'iphoneos-arm64') DESC,
+			repository_id,
+			architecture
 	)
 	SELECT
-		package.*,
-		package.package_id AS package,
-		package.quality AS "repositoryTier",
-		package.sileo_depiction AS "sileoDepiction",
-		coalesce(package_stats.downloads_30d, 0) AS downloads,
+		best.*,
 		(
-			(
-				CASE
-					WHEN lower(package.name) = input.raw OR lower(package.package_id) = input.raw THEN 1.0
-					WHEN substring(lower(package.package_id) FROM '[^.]+$') = input.raw THEN 0.8
-					WHEN starts_with(lower(package.name), input.raw) THEN 0.6
-					ELSE 0.0
-				END
-				+ coalesce(ts_rank_cd(package.search_vector, input.tsq, 32), 0.0)
-				+ 0.5 * word_similarity(input.raw, lower(coalesce(package.name, '')))
-			)
-			* (1.0 + 0.25 * coalesce(package_stats.popularity, 0.0))
-			* CASE package.quality
-				WHEN 1 THEN 1.2
-				WHEN 2 THEN 1.1
-				WHEN 3 THEN 1.0
-				ELSE 0.5
-			END
-		)::float8 AS rank,
-		(to_jsonb(repository) || jsonb_build_object(
-			'slug', repository.id,
-			'tier', repository.quality,
-			'isBootstrap', repository.bootstrap
-		)) AS repository
-	FROM package
-	CROSS JOIN input
-	JOIN repository ON repository.id = package.repository_id
-	LEFT JOIN package_stats ON package_stats.package_id = package.package_id
-	WHERE
-		package.visible
-		AND package.latest_version
-		AND repository.visible
-		AND (
-			package.search_vector @@ input.tsq
-			OR input.raw <% lower(package.name)
-		)
-	ORDER BY rank DESC, package.package_id, package.architecture
+			SELECT array_agg(DISTINCT matched.architecture ORDER BY matched.architecture)
+			FROM matched
+			WHERE matched.package_id = best.package_id
+		) AS architectures
+	FROM best
+	ORDER BY rank DESC, package_id
 	LIMIT $3 OFFSET $4
 "#;
 
