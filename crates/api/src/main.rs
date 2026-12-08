@@ -85,6 +85,9 @@ async fn main() {
 			"/v2/jailbreak/repository/:repository/packages",
 			get(routes::repository::packages),
 		)
+		.route("/v2/stats/stat", get(routes::stats::stat))
+		.route("/v2/stats/breakdown", get(routes::stats::breakdown))
+		.route("/v2/stats/timeseries", get(routes::stats::timeseries))
 		.layer(middleware::from_fn(cors_middleware))
 		.fallback(|| async {
 			(

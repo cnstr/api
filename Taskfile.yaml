@@ -17,6 +17,9 @@ tasks:
       CANISTER_PIRACY_URL: 'https://source.canister.me/piracy-repositories.json'
       CANISTER_DATABASE_URL: 'postgres://cnstr:pg@localhost:5432/cnstr'
       CANISTER_VECTOR_URL: 'http://localhost:8687'
+      CANISTER_CLICKHOUSE_URL: 'http://localhost:8123'
+      CANISTER_CLICKHOUSE_USER: 'canister'
+      CANISTER_CLICKHOUSE_PASSWORD: 'canister'
       CANISTER_SENTRY_DSN: 'https://c149c72f266f4c6bad4f64094872d4df@o982840.ingest.sentry.io/4504533738848256'
       RUST_BACKTRACE: '1'
     cmds:

@@ -12,8 +12,16 @@ pub struct RuntimeConfig {
 	pub piracy_url: String,
 	pub database_url: String,
 	pub vector_url: String,
+	pub clickhouse: Option<ClickHouseConfig>,
 
 	pub sentry_dsn: String,
+}
+
+pub struct ClickHouseConfig {
+	pub url: String,
+	pub user: String,
+	pub password: String,
+	pub database: String,
 }
 
 pub fn load_runtime_config() -> RuntimeConfig {
@@ -31,9 +39,22 @@ pub fn load_runtime_config() -> RuntimeConfig {
 		piracy_url: env_or_die("CANISTER_PIRACY_URL"),
 		database_url: env_or_die("CANISTER_DATABASE_URL"),
 		vector_url: env_or_die("CANISTER_VECTOR_URL"),
+		clickhouse: load_clickhouse_config(),
 
 		sentry_dsn: env_or_die("CANISTER_SENTRY_DSN"),
 	}
+}
+
+/// Statistics are optional: without a URL the stats routes answer 503
+fn load_clickhouse_config() -> Option<ClickHouseConfig> {
+	let url = std::env::var("CANISTER_CLICKHOUSE_URL").ok()?;
+
+	Some(ClickHouseConfig {
+		url,
+		user: std::env::var("CANISTER_CLICKHOUSE_USER").unwrap_or("default".to_string()),
+		password: std::env::var("CANISTER_CLICKHOUSE_PASSWORD").unwrap_or_default(),
+		database: std::env::var("CANISTER_CLICKHOUSE_DATABASE").unwrap_or("canister".to_string()),
+	})
 }
 
 fn env_or_die(key: &str) -> String {

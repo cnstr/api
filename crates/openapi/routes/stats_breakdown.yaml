@@ -1,0 +1,116 @@
+/stats/breakdown:
+  get:
+    summary: Download Breakdown
+    description: Share of downloads by one dimension, for pie and bar panels. Groups under 10 downloads, and repositories or packages that aren't indexed, are folded into "other". Cached for 5 minutes.
+    operationId: stats-breakdown
+    tags:
+      - stats
+    parameters:
+      - name: by
+        in: query
+        description: Dimension to group downloads by
+        required: true
+        schema:
+          type: string
+          enum:
+            - repository
+            - package
+            - client
+            - jailbreak
+            - distribution
+            - architecture
+            - ios_version
+            - device
+      - name: range
+        in: query
+        description: Time range ending now. Buckets are hourly for 24h and 7d, daily otherwise.
+        required: false
+        schema:
+          type: string
+          default: 30d
+          enum:
+            - 24h
+            - 7d
+            - 30d
+            - 90d
+            - 1y
+      - name: limit
+        in: query
+        description: Maximum number of named groups, not counting "other"
+        required: false
+        schema:
+          type: integer
+          default: 10
+          minimum: 1
+          maximum: 25
+      - name: repository
+        in: query
+        description: Only count downloads from this repository (slug or alias)
+        example: havoc
+        required: false
+        schema:
+          type: string
+      - name: package
+        in: query
+        description: Only count downloads of this package
+        example: com.amywhile.aemulo
+        required: false
+        schema:
+          type: string
+    responses:
+      '200':
+        description: 'OK'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - 200 OK
+                date:
+                  type: string
+                  format: date-time
+                data:
+                  type: object
+                  properties:
+                    by:
+                      type: string
+                    range:
+                      type: string
+                    start:
+                      type: integer
+                      description: Range start in unix seconds
+                    end:
+                      type: integer
+                      description: Range end in unix seconds (exclusive)
+                    total:
+                      type: integer
+                    groups:
+                      type: array
+                      items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          description: Stable identifier (repository slug, package ID or raw value). "unknown" and "other" are reserved.
+                        label:
+                          type: string
+                          description: Display name
+                        value:
+                          type: integer
+      '400':
+        description: 'Bad Request'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadRequest'
+      '404':
+        description: 'Repository or package filter not found'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotFoundRequest'
+      '503':
+        description: 'Statistics are unavailable'

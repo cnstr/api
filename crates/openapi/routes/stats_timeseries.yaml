@@ -1,0 +1,125 @@
+/stats/timeseries:
+  get:
+    summary: Download Time Series
+    description: Downloads over time for line and stacked area panels, optionally one series per group plus "other". Every bucket in the range is present. Cached for 5 minutes.
+    operationId: stats-timeseries
+    tags:
+      - stats
+    parameters:
+      - name: by
+        in: query
+        description: Dimension to split series by. Without it, a single "downloads" series is returned.
+        required: false
+        schema:
+          type: string
+          enum:
+            - repository
+            - package
+            - client
+            - jailbreak
+            - distribution
+            - architecture
+            - ios_version
+            - device
+      - name: range
+        in: query
+        description: Time range ending now. Buckets are hourly for 24h and 7d, daily otherwise.
+        required: false
+        schema:
+          type: string
+          default: 30d
+          enum:
+            - 24h
+            - 7d
+            - 30d
+            - 90d
+            - 1y
+      - name: limit
+        in: query
+        description: Maximum number of named series, not counting "other"
+        required: false
+        schema:
+          type: integer
+          default: 5
+          minimum: 1
+          maximum: 10
+      - name: repository
+        in: query
+        description: Only count downloads from this repository (slug or alias)
+        example: havoc
+        required: false
+        schema:
+          type: string
+      - name: package
+        in: query
+        description: Only count downloads of this package
+        example: com.amywhile.aemulo
+        required: false
+        schema:
+          type: string
+    responses:
+      '200':
+        description: 'OK'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - 200 OK
+                date:
+                  type: string
+                  format: date-time
+                data:
+                  type: object
+                  properties:
+                    by:
+                      type: string
+                      nullable: true
+                    range:
+                      type: string
+                    interval:
+                      type: string
+                      enum:
+                        - 1h
+                        - 1d
+                    start:
+                      type: integer
+                      description: Range start in unix seconds
+                    end:
+                      type: integer
+                      description: Range end in unix seconds (exclusive)
+                    series:
+                      type: array
+                      items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                          description: Stable identifier (repository slug, package ID or raw value). "unknown" and "other" are reserved.
+                        label:
+                          type: string
+                          description: Display name
+                        points:
+                          type: array
+                          description: '[bucket start in unix seconds, downloads] pairs'
+                          items:
+                            type: array
+                            items:
+                              type: integer
+      '400':
+        description: 'Bad Request'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadRequest'
+      '404':
+        description: 'Repository or package filter not found'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotFoundRequest'
+      '503':
+        description: 'Statistics are unavailable'

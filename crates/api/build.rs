@@ -68,6 +68,11 @@ pub struct Endpoints {
 }
 
 fn main() {
+	// Route and schema YAML live in another crate, so cargo won't notice edits
+	println!("cargo:rerun-if-changed=build.rs");
+	println!("cargo:rerun-if-changed=../openapi/routes");
+	println!("cargo:rerun-if-changed=../openapi/schemas");
+
 	register_vergen_envs();
 	let copyright =
 		env_or_die("CANISTER_META_COPYRIGHT").replace("{year}", &Utc::now().year().to_string());

@@ -1,0 +1,89 @@
+/stats/stat:
+  get:
+    summary: Statistic
+    description: A single number for a stat panel. Download metrics also include the value for the period before, for showing a change. Cached for 5 minutes.
+    operationId: stats-stat
+    tags:
+      - stats
+    parameters:
+      - name: metric
+        in: query
+        description: downloads and packages (distinct packages downloaded) come from download events. indexed_packages and indexed_repositories count the index and ignore range.
+        required: true
+        schema:
+          type: string
+          enum:
+            - downloads
+            - packages
+            - indexed_packages
+            - indexed_repositories
+      - name: range
+        in: query
+        description: Time range ending now. Buckets are hourly for 24h and 7d, daily otherwise.
+        required: false
+        schema:
+          type: string
+          default: 30d
+          enum:
+            - 24h
+            - 7d
+            - 30d
+            - 90d
+            - 1y
+      - name: repository
+        in: query
+        description: Only count downloads from this repository (slug or alias)
+        example: havoc
+        required: false
+        schema:
+          type: string
+      - name: package
+        in: query
+        description: Only count downloads of this package
+        example: com.amywhile.aemulo
+        required: false
+        schema:
+          type: string
+    responses:
+      '200':
+        description: 'OK'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - 200 OK
+                date:
+                  type: string
+                  format: date-time
+                data:
+                  type: object
+                  properties:
+                    metric:
+                      type: string
+                    range:
+                      type: string
+                      nullable: true
+                    value:
+                      type: integer
+                    previous:
+                      type: integer
+                      nullable: true
+                      description: Value for the same length of time before the range. Null for indexed metrics.
+      '400':
+        description: 'Bad Request'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadRequest'
+      '404':
+        description: 'Repository or package filter not found'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotFoundRequest'
+      '503':
+        description: 'Statistics are unavailable'
