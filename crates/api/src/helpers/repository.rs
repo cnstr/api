@@ -1,7 +1,9 @@
 use deadpool_postgres::{tokio_postgres::Row, Client};
 
 /// Finds a visible repository by slug or alias, ignoring case. An exact slug
-/// match wins over an alias. The row's id is the canonical slug.
+/// match wins over an alias. The row's id is the canonical slug. Dormant
+/// repositories are hidden from listings but still resolve here, so their
+/// pages can say they're unavailable.
 pub async fn find_repository(
 	client: &Client,
 	slug: &str,
@@ -11,7 +13,7 @@ pub async fn find_repository(
 			"
 			SELECT * FROM repository
 			WHERE
-				visible = true
+				(visible = true OR dormant_since IS NOT NULL)
 				AND (
 					lower(id) = lower($1)
 					OR lower($1) = ANY(SELECT lower(alias) FROM unnest(aliases) AS alias)

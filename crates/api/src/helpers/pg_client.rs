@@ -137,6 +137,9 @@ pub fn row_to_value(row: &Row) -> Value {
 			Type::TEXT_ARRAY | Type::VARCHAR_ARRAY => row
 				.get::<usize, Option<Vec<String>>>(i)
 				.map_or(Value::Null, Into::into),
+			Type::JSON | Type::JSONB => row
+				.get::<usize, Option<Value>>(i)
+				.unwrap_or(Value::Null),
 			_ => Value::Null,
 		};
 

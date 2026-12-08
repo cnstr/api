@@ -22,7 +22,8 @@ pub struct SearchParams {
 // (normalized to 0..1), then fuzzy name similarity to tolerate typos.
 // popularity: package_stats.popularity is ln(1 + recent downloads), so it
 // orders packages of similar relevance without burying exact matches.
-// tier: lower repository quality numbers are more trusted.
+// tier: the repository's computed search weight once core enforces ranking,
+// otherwise a fixed factor per tier (lower numbers are more trusted).
 //
 // A package is ranked by its best scoring copy, but its copies are ordered by
 // source (repository tier, then rootless, then slug), the same choice package
@@ -62,12 +63,12 @@ const SEARCH_QUERY: &str = r#"
 					+ 0.5 * word_similarity(input.raw, lower(coalesce(package.name, '')))
 				)
 				* (1.0 + 0.25 * coalesce(package_stats.popularity, 0.0))
-				* CASE package.quality
+				* coalesce(repository.search_weight, CASE package.quality
 					WHEN 1 THEN 1.2
 					WHEN 2 THEN 1.1
 					WHEN 3 THEN 1.0
 					ELSE 0.5
-				END
+				END)
 			)::float8 AS copy_rank,
 			(to_jsonb(repository) || jsonb_build_object(
 				'slug', repository.id,
