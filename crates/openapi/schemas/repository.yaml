@@ -6,6 +6,8 @@ schema:
   visible: true
   quality: 1
   package_count: 1852
+  unique_package_count: 181
+  icon_url: https://repo.chariz.com/CydiaIcon.png
   sections:
   - Themes
   - Tweaks
@@ -43,7 +45,9 @@ descriptions:
   aliases: Repository aliases
   visible: If the repository is visible
   quality: Quality of the repository
-  package_count: Number of packages in the repository
+  package_count: Number of package versions in the repository, counting every version and architecture
+  unique_package_count: Number of distinct packages the repository lists
+  icon_url: The repository icon (CydiaIcon.png), or null if it has none
   sections: Repository sections
   bootstrap: If the repository is a bootstrap repository
   uri: URL to the repository
@@ -73,6 +77,7 @@ descriptions:
     meta: URL to the repository metadata
     packages: URL to the list of packages in the repository
 nullables:
+  - icon_url
   - component
   - name
   - version

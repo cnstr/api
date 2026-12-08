@@ -22,6 +22,7 @@
           enum:
             - added
             - updated
+            - downgraded
             - removed
       - name: before
         in: query
@@ -81,7 +82,7 @@
                         description: When the change was seen
                       kind:
                         type: string
-                        description: added, updated or removed
+                        description: added, updated (newer latest version), downgraded (older latest version) or removed
                       package_id:
                         type: string
                         description: Package identifier

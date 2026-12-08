@@ -14,7 +14,7 @@ pub struct ChangesParams {
 	limit: Option<u16>,
 }
 
-/// Packages added, updated or removed, newest first. Pages backwards with
+/// Packages added, updated, downgraded or removed, newest first. Pages backwards with
 /// before, the id of the last change seen.
 pub async fn changes(query: Query<ChangesParams>) -> impl IntoResponse {
 	let limit = query.limit.unwrap_or(50);
@@ -26,10 +26,10 @@ pub async fn changes(query: Query<ChangesParams>) -> impl IntoResponse {
 	}
 
 	if let Some(kind) = query.kind.as_deref() {
-		if !matches!(kind, "added" | "updated" | "removed") {
+		if !matches!(kind, "added" | "updated" | "downgraded" | "removed") {
 			return responses::error(
 				StatusCode::BAD_REQUEST,
-				"Query parameter 'kind' must be one of added, updated, removed",
+				"Query parameter 'kind' must be one of added, updated, downgraded, removed",
 			);
 		}
 	}
