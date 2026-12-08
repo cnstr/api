@@ -13,101 +13,119 @@ pub struct SearchParams {
 	page: Option<u8>,
 }
 
+// Ranking happens entirely in SQL so pages stay consistent with each other.
+//
+// score = relevance * popularity boost * tier factor
+//
+// relevance: exact name/id hits, then name prefix, then full text rank
+// (normalized to 0..1), then fuzzy name similarity to tolerate typos.
+// popularity: package_stats.popularity is ln(1 + recent downloads), so it
+// orders packages of similar relevance without burying exact matches.
+// tier: lower repository quality numbers are more trusted.
+const SEARCH_QUERY: &str = r#"
+	WITH input AS (
+		SELECT
+			$1::text AS raw,
+			to_tsquery('simple', $2::text) AS tsq
+	)
+	SELECT
+		package.*,
+		package.package_id AS package,
+		package.quality AS "repositoryTier",
+		package.sileo_depiction AS "sileoDepiction",
+		coalesce(package_stats.downloads_30d, 0) AS downloads,
+		(
+			(
+				CASE
+					WHEN lower(package.name) = input.raw OR lower(package.package_id) = input.raw THEN 1.0
+					WHEN substring(lower(package.package_id) FROM '[^.]+$') = input.raw THEN 0.8
+					WHEN starts_with(lower(package.name), input.raw) THEN 0.6
+					ELSE 0.0
+				END
+				+ coalesce(ts_rank_cd(package.search_vector, input.tsq, 32), 0.0)
+				+ 0.5 * word_similarity(input.raw, lower(coalesce(package.name, '')))
+			)
+			* (1.0 + 0.25 * coalesce(package_stats.popularity, 0.0))
+			* CASE package.quality
+				WHEN 1 THEN 1.2
+				WHEN 2 THEN 1.1
+				WHEN 3 THEN 1.0
+				ELSE 0.5
+			END
+		)::float8 AS rank,
+		(to_jsonb(repository) || jsonb_build_object(
+			'slug', repository.id,
+			'tier', repository.quality,
+			'isBootstrap', repository.bootstrap
+		)) AS repository
+	FROM package
+	CROSS JOIN input
+	JOIN repository ON repository.id = package.repository_id
+	LEFT JOIN package_stats ON package_stats.package_id = package.package_id
+	WHERE
+		package.visible
+		AND package.latest_version
+		AND repository.visible
+		AND (
+			package.search_vector @@ input.tsq
+			OR input.raw <% lower(package.name)
+		)
+	ORDER BY rank DESC, package.package_id, package.architecture
+	LIMIT $3 OFFSET $4
+"#;
+
+/// Turns free text into an AND of prefix matches, so "new ter" finds
+/// "NewTerm". Only alphanumerics survive, which keeps to_tsquery from
+/// choking on user input. None means there is nothing to full text match.
+fn prefix_tsquery(query: &str) -> Option<String> {
+	let terms: Vec<String> = query
+		.split(|c: char| !c.is_alphanumeric())
+		.filter(|term| !term.is_empty())
+		.map(|term| format!("{}:*", term))
+		.collect();
+
+	if terms.is_empty() {
+		return None;
+	}
+
+	Some(terms.join(" & "))
+}
+
 pub async fn search(query: Query<SearchParams>) -> impl IntoResponse {
-	let q = match &query.q {
-		Some(q) => {
-			if q.len() < 2 {
-				return responses::error(
-					StatusCode::BAD_REQUEST,
-					"Query parameter \'q\' must be at least 2 characters",
-				);
-			}
-
-			q
-		}
-
-		None => {
-			return responses::error(StatusCode::BAD_REQUEST, "Missing query parameter: \'q\'");
-		}
+	let Some(q) = &query.q else {
+		return responses::error(StatusCode::BAD_REQUEST, "Missing query parameter: \'q\'");
 	};
 
-	let page = match query.page {
-		Some(page) => {
-			if page < 1 {
-				return responses::error(
-					StatusCode::BAD_REQUEST,
-					"Query parameter \'page\' must be greater than 0",
-				);
-			}
+	let q = q.trim().to_lowercase();
+	if q.chars().count() < 2 {
+		return responses::error(
+			StatusCode::BAD_REQUEST,
+			"Query parameter \'q\' must be at least 2 characters",
+		);
+	}
 
-			page
-		}
+	let page = query.page.unwrap_or(1);
+	if page < 1 {
+		return responses::error(
+			StatusCode::BAD_REQUEST,
+			"Query parameter \'page\' must be greater than 0",
+		);
+	}
 
-		None => 1,
-	};
+	let limit = query.limit.unwrap_or(100);
+	if !(1..=250).contains(&limit) {
+		return responses::error(
+			StatusCode::BAD_REQUEST,
+			"Query parameter \'limit\' must be between 1 and 250",
+		);
+	}
 
-	let limit = match query.limit {
-		Some(limit) => {
-			if !(1..=250).contains(&limit) {
-				return responses::error(
-					StatusCode::BAD_REQUEST,
-					"Query parameter \'limit\' must be between 1 and 250",
-				);
-			}
+	// Widen before multiplying, u8 * u8 overflows past page 2
+	let offset = (page as i64 - 1) * limit as i64;
+	let tsquery = prefix_tsquery(&q);
 
-			limit
-		}
-
-		None => 100,
-	};
-
-	let packages = match pg_client().await {
-		Ok(pg_client) => {
-			match pg_client
-				// Support our legacy fields
-				.query(
-					"
-					SELECT
-						package.*,
-						package.package_id AS package,
-						package.quality AS repositoryTier,
-						package.sileo_depiction AS sileoDepiction,
-						ts_rank(package.search_vector, plainto_tsquery('simple', $1)) AS rank,
-						(to_jsonb(repository) || jsonb_build_object(
-							'slug', repository.id,
-							'tier', repository.quality,
-							'isBootstrap', repository.bootstrap
-						)) AS repository
-					FROM package
-					RIGHT JOIN
-						repository ON repository.id = package.repository_id
-					WHERE
-						package.visible = true
-						AND latest_version = true
-						AND package.search_vector @@ plainto_tsquery('simple', $1)
-					ORDER BY
-						rank DESC,
-						package.quality ASC
-					LIMIT $2 OFFSET $3
-				",
-					&[
-						&q.to_string(),
-						&(limit as i64),
-						&(((page - 1) * limit) as i64),
-					],
-				)
-				.await
-			{
-				Ok(rows) => rows,
-				Err(e) => {
-					eprintln!("[db] Failed to query database: {}", e);
-					return responses::error(
-						StatusCode::INTERNAL_SERVER_ERROR,
-						"Failed to query database",
-					);
-				}
-			}
-		}
+	let pg_client = match pg_client().await {
+		Ok(pg_client) => pg_client,
 		Err(e) => {
 			eprintln!("[db] Failed to query database: {}", e);
 			return responses::error(
@@ -117,18 +135,32 @@ pub async fn search(query: Query<SearchParams>) -> impl IntoResponse {
 		}
 	};
 
-	let mut packages = packages
+	let rows = match pg_client
+		.query(SEARCH_QUERY, &[&q, &tsquery, &(limit as i64), &offset])
+		.await
+	{
+		Ok(rows) => rows,
+		Err(e) => {
+			eprintln!("[db] Failed to query database: {}", e);
+			return responses::error(
+				StatusCode::INTERNAL_SERVER_ERROR,
+				"Failed to query database",
+			);
+		}
+	};
+
+	let packages = rows
 		.iter()
 		.map(|row| {
 			let package_id: String = row.get("package_id");
 			let repository_id: String = row.get("repository_id");
 
-			// We need to attach repository to the package
+			// row_to_value skips jsonb, so attach the repository by hand
 			let repository: Value = row.get("repository");
 			let mut value = row_to_value(row);
 			value["repository"] = repository;
 
-			return merge_json(
+			merge_json(
 				value,
 				json!({
 					"refs": {
@@ -136,24 +168,9 @@ pub async fn search(query: Query<SearchParams>) -> impl IntoResponse {
 						"repo": format!("{}/jailbreak/repository/{}", api_endpoint(), repository_id),
 					}
 				}),
-			);
+			)
 		})
 		.collect::<Vec<Value>>();
-
-	if packages.len() > 25 {
-		packages.sort_by(|a, b| {
-			let a = a["quality"].as_u64().unwrap_or(0);
-			let b = b["quality"].as_u64().unwrap_or(0);
-
-			if a < 4 && b >= 4 {
-				return std::cmp::Ordering::Less;
-			} else if a >= 4 && b < 4 {
-				return std::cmp::Ordering::Greater;
-			}
-
-			return std::cmp::Ordering::Equal;
-		});
-	}
 
 	let next = packages.len() == limit as usize;
 	let (prev_page, next_page) = page_links("/jailbreak/package/search", page, next);
@@ -170,33 +187,13 @@ pub async fn search(query: Query<SearchParams>) -> impl IntoResponse {
 }
 
 pub async fn search_healthy() -> bool {
-	match pg_client().await {
-		Ok(pg_client) => {
-			match pg_client
-				.query(
-					"
-						SELECT *, ts_rank(
-							search_vector,
-							plainto_tsquery('simple', 'crane')
-						) AS rank
-						FROM package
-						WHERE
-							visible = true
-							AND latest_version = true
-							AND search_vector @@ plainto_tsquery('simple', 'crane')
-						ORDER BY
-							rank DESC,
-							quality ASC
-						LIMIT 1 OFFSET 0
-                    ",
-					&[],
-				)
-				.await
-			{
-				Ok(_) => true,
-				Err(_) => false,
-			}
-		}
-		Err(_) => false,
-	}
+	let Ok(pg_client) = pg_client().await else {
+		return false;
+	};
+
+	let tsquery = prefix_tsquery("crane");
+	pg_client
+		.query(SEARCH_QUERY, &[&"crane", &tsquery, &1_i64, &0_i64])
+		.await
+		.is_ok()
 }

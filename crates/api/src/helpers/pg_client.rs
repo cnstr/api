@@ -119,6 +119,12 @@ pub fn row_to_value(row: &Row) -> Value {
 			Type::INT8 => row
 				.get::<usize, Option<i64>>(i)
 				.map_or(Value::Null, Into::into),
+			Type::FLOAT4 => row
+				.get::<usize, Option<f32>>(i)
+				.map_or(Value::Null, Into::into),
+			Type::FLOAT8 => row
+				.get::<usize, Option<f64>>(i)
+				.map_or(Value::Null, Into::into),
 			Type::TEXT | Type::VARCHAR => row
 				.get::<usize, Option<String>>(i)
 				.map_or(Value::Null, Into::into),
