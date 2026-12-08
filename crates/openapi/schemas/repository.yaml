@@ -8,6 +8,26 @@ schema:
   package_count: 1852
   unique_package_count: 181
   icon_url: https://repo.chariz.com/CydiaIcon.png
+  ranking: 1
+  downloads_30d: 8942
+  packages_modified_at: '2026-12-08T17:58:02+00:00'
+  score: 0.983
+  score_tier: 1
+  score_reason: pinned
+  score_signals:
+    prior: 1.0
+    popularity: 0.933
+    health: 1.0
+    freshness: 1.0
+    security: 1.0
+    downloads_30d: 8942
+    days_since_change: 0
+    recent_runs: 1
+    recent_successes: 1
+    piracy_matches: 0
+  scored_at: '2026-12-08T18:39:20.511873+00:00'
+  search_weight: 1.2
+  dormant_since: '2026-11-20T04:00:12.091224+00:00'
   sections:
   - Themes
   - Tweaks
@@ -44,10 +64,30 @@ descriptions:
   id: Repository identifier
   aliases: Repository aliases
   visible: If the repository is visible
-  quality: Quality of the repository
+  quality: The repository's effective tier, used for tier, dedupe and search (equals ranking until computed ranking is enforced)
   package_count: Number of package versions in the repository, counting every version and architecture
   unique_package_count: Number of distinct packages the repository lists
   icon_url: The repository icon (CydiaIcon.png), or null if it has none
+  ranking: The hand-assigned tier from the repository's manifest (1 is most trusted, 4 least)
+  downloads_30d: Downloads from this repository over the last 30 days
+  packages_modified_at: When the repository's Packages file last changed, per its server
+  score: Computed ranking score from 0 to 1, from the manifest tier, downloads, indexing health, freshness and HTTPS/signing
+  score_tier: The tier the score earns. Tiers 1 and 4 and bootstrap repositories keep their manifest tier; others can move between 2 and 3, or drop to 4 for carrying free copies of packages sold elsewhere
+  score_reason: Why the repository has its score_tier (pinned, bootstrap, manual, promoted, demoted or piracy)
+  score_signals:
+    prior: The manifest tier as a signal (tier 1 is 1, tier 4 is 0)
+    popularity: Downloads over the last 30 days, log scaled against the most downloaded repository
+    health: Share of indexing runs over the last 7 days that succeeded
+    freshness: How recently the repository changed, full within 30 days and gone after two years
+    security: Half for HTTPS, half for a signed Release (InRelease or Release.gpg)
+    downloads_30d: Downloads over the last 30 days
+    days_since_change: Days since the repository last changed, or null if unknown
+    recent_runs: Indexing runs over the last 7 days
+    recent_successes: Successful indexing runs over the last 7 days
+    piracy_matches: Packages offered free here that a tier 1 or 2 repository sells
+  scored_at: When the score was last computed
+  search_weight: Search ranking multiplier from the score, or null while computed ranking isn't enforced
+  dormant_since: When the repository was marked dormant after failing to index for 14 days, or null. Dormant repositories are hidden from listings and search but still resolve by slug
   sections: Repository sections
   bootstrap: If the repository is a bootstrap repository
   uri: URL to the repository
@@ -78,6 +118,14 @@ descriptions:
     packages: URL to the list of packages in the repository
 nullables:
   - icon_url
+  - packages_modified_at
+  - score
+  - score_tier
+  - score_reason
+  - score_signals
+  - scored_at
+  - search_weight
+  - dormant_since
   - component
   - name
   - version
