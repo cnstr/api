@@ -25,10 +25,10 @@ pub struct SearchParams {
 // tier: the repository's computed search weight once core enforces ranking,
 // otherwise a fixed factor per tier (lower numbers are more trusted).
 //
-// A package is ranked by its best scoring copy, but its copies are ordered by
-// source (repository tier, then rootless, then slug), the same choice package
-// lookup and multi lookup make. Scores differ between copies only because of
-// their descriptions, which shouldn't decide where a package comes from.
+// A package is ranked by its best matching copy, but every copy is returned and
+// ordered by source (repository tier, then rootless, then slug), the same
+// choice package lookup and multi lookup make. Only some copies may match the
+// text (descriptions differ), which shouldn't decide where a package comes from.
 //
 // By default every architecture is its own row, as shipped clients (Sileo)
 // take the first copy that suits the device. With unique=true only each
@@ -40,17 +40,10 @@ const SEARCH_QUERY: &str = r#"
 			$1::text AS raw,
 			to_tsquery('simple', $2::text) AS tsq
 	),
-	matched AS (
+	hits AS (
 		SELECT
-			package.*,
-			package.package_id AS package,
-			package.quality AS "repositoryTier",
-			package.quality AS repositorytier,
-			package.sileo_depiction AS "sileoDepiction",
-			package.sileo_depiction AS sileodepiction,
-			package.icon_url AS icon,
-			package.header_url AS header,
-			coalesce(package_stats.downloads_30d, 0) AS downloads,
+			package.id,
+			package.package_id,
 			(
 				(
 					CASE
@@ -69,12 +62,7 @@ const SEARCH_QUERY: &str = r#"
 					WHEN 3 THEN 1.0
 					ELSE 0.5
 				END)
-			)::float8 AS copy_rank,
-			(to_jsonb(repository) || jsonb_build_object(
-				'slug', repository.id,
-				'tier', repository.quality,
-				'isBootstrap', repository.bootstrap
-			)) AS repository
+			)::float8 AS copy_rank
 		FROM package
 		CROSS JOIN input
 		JOIN repository ON repository.id = package.repository_id
@@ -88,9 +76,36 @@ const SEARCH_QUERY: &str = r#"
 				OR input.raw <% lower(package.name)
 			)
 	),
+	copies AS (
+		SELECT
+			package.*,
+			package.package_id AS package,
+			package.quality AS "repositoryTier",
+			package.quality AS repositorytier,
+			package.sileo_depiction AS "sileoDepiction",
+			package.sileo_depiction AS sileodepiction,
+			package.icon_url AS icon,
+			package.header_url AS header,
+			coalesce(package_stats.downloads_30d, 0) AS downloads,
+			hits.copy_rank,
+			(to_jsonb(repository) || jsonb_build_object(
+				'slug', repository.id,
+				'tier', repository.quality,
+				'isBootstrap', repository.bootstrap
+			)) AS repository
+		FROM package
+		JOIN repository ON repository.id = package.repository_id
+		LEFT JOIN package_stats ON package_stats.package_id = package.package_id
+		LEFT JOIN hits ON hits.id = package.id
+		WHERE
+			package.visible
+			AND package.latest_version
+			AND repository.visible
+			AND package.package_id IN (SELECT package_id FROM hits)
+	),
 	ordered AS (
 		SELECT
-			matched.*,
+			copies.*,
 			max(copy_rank) OVER (PARTITION BY package_id) AS rank,
 			row_number() OVER (
 				PARTITION BY package_id
@@ -101,7 +116,7 @@ const SEARCH_QUERY: &str = r#"
 					architecture
 			) AS source_order,
 			array_agg(architecture) OVER (PARTITION BY package_id) AS architectures
-		FROM matched
+		FROM copies
 	)
 	SELECT *
 	FROM ordered
