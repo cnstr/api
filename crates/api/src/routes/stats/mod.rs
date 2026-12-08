@@ -1,4 +1,4 @@
-use crate::helpers::{clickhouse_enabled, clickhouse_rows, pg_client, responses};
+use crate::helpers::{clickhouse_enabled, clickhouse_rows, find_repository, pg_client, responses};
 use anyhow::Result;
 use axum::{
 	http::{header, StatusCode},
@@ -11,7 +11,6 @@ use std::{
 	collections::HashMap,
 	future::Future,
 	sync::{Mutex, OnceLock},
-	time::{Duration, Instant},
 };
 
 mod breakdown;
@@ -22,8 +21,10 @@ pub use self::breakdown::*;
 pub use self::stat::*;
 pub use self::timeseries::*;
 
-const CACHE_TTL: Duration = Duration::from_secs(300);
-const CACHE_CONTROL: &str = "public, max-age=300";
+// Cache entries live until the next wall-clock boundary rather than for a
+// fixed time after each request, so every replica refreshes at the same
+// moment and they mostly agree without making ranges lag behind "now"
+const CACHE_WINDOW_SECONDS: i64 = 300;
 
 // Groups smaller than this fold into "Other" so a rare device and iOS
 // version combination can't single anyone out
@@ -207,11 +208,7 @@ impl Filter {
 		let client = pg_client().await.map_err(internal)?;
 
 		if let Some(slug) = repository {
-			let row = client
-				.query_opt(
-					"SELECT uri FROM repository WHERE id = $1 OR $1 = ANY(aliases) LIMIT 1",
-					&[&slug],
-				)
+			let row = find_repository(&client, slug)
 				.await
 				.map_err(|e| internal(e.into()))?;
 
@@ -436,8 +433,15 @@ async fn resolve_labels(
 }
 
 struct CacheEntry {
-	stored: Instant,
+	window: i64,
 	data: Value,
+}
+
+fn cache_window() -> (i64, i64) {
+	let now = Utc::now().timestamp();
+	let window = now / CACHE_WINDOW_SECONDS;
+	let remaining = (window + 1) * CACHE_WINDOW_SECONDS - now;
+	(window, remaining)
 }
 
 fn cache() -> &'static Mutex<HashMap<String, CacheEntry>> {
@@ -452,9 +456,10 @@ where
 	F: FnOnce() -> Fut,
 	Fut: Future<Output = Result<Value, Response>>,
 {
+	let (window, _) = cache_window();
 	if let Ok(cache) = cache().lock() {
 		if let Some(entry) = cache.get(&key) {
-			if entry.stored.elapsed() < CACHE_TTL {
+			if entry.window == window {
 				return ok(entry.data.clone());
 			}
 		}
@@ -466,11 +471,11 @@ where
 	};
 
 	if let Ok(mut cache) = cache().lock() {
-		cache.retain(|_, entry| entry.stored.elapsed() < CACHE_TTL);
+		cache.retain(|_, entry| entry.window == window);
 		cache.insert(
 			key,
 			CacheEntry {
-				stored: Instant::now(),
+				window,
 				data: data.clone(),
 			},
 		);
@@ -480,8 +485,12 @@ where
 }
 
 fn ok(data: Value) -> Response {
+	// Downstream caches expire at the same boundary as ours
+	let (_, remaining) = cache_window();
+	let cache_control = format!("public, max-age={remaining}");
+
 	let (status, body) = responses::data(StatusCode::OK, data);
-	(status, [(header::CACHE_CONTROL, CACHE_CONTROL)], body).into_response()
+	(status, [(header::CACHE_CONTROL, cache_control)], body).into_response()
 }
 
 fn require_clickhouse() -> Result<(), Response> {
