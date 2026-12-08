@@ -16,7 +16,8 @@ pub struct LookupParams {
 }
 
 /// Every visible copy of a package, best first: latest versions, then the
-/// most trusted repository. latest=true drops older versions.
+/// most trusted repository. Versions a repository no longer lists are kept,
+/// last, with removed_at set. latest=true drops older versions.
 pub async fn lookup(package: Path<String>, params: Query<LookupParams>) -> impl IntoResponse {
 	let latest_only = params.latest.unwrap_or(false);
 
@@ -32,6 +33,7 @@ pub async fn lookup(package: Path<String>, params: Query<LookupParams>) -> impl 
 						AND ($2 = false OR latest_version = true)
 					ORDER BY
 						latest_version DESC,
+						(removed_at IS NULL) DESC,
 						quality ASC,
 						(architecture = 'iphoneos-arm64') DESC,
 						repository_id,

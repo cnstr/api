@@ -15,8 +15,9 @@ pub struct PackagesParams {
 	latest: Option<bool>,
 }
 
-/// Lists a repository's packages. By default every version is returned;
-/// latest=true returns only each package's latest version.
+/// Lists a repository's packages. By default every version is returned,
+/// including ones the repository no longer lists (removed_at is set on
+/// those); latest=true returns only each package's current latest.
 pub async fn packages(slug: Path<String>, params: Query<PackagesParams>) -> impl IntoResponse {
 	let client = match pg_client().await {
 		Ok(client) => client,

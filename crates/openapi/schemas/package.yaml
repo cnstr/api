@@ -26,6 +26,8 @@ schema:
   section: Tweaks
   tags: []
   installed_size: 1720
+  updated_at: '2026-12-08T09:38:55.849610+00:00'
+  removed_at:
   package: com.amywhile.aemulo
   repositoryTier: 3
   sileoDepiction: 
@@ -89,6 +91,8 @@ descriptions:
   section: Package section
   tags: Package tags
   installed_size: Size of the package when installed in bytes
+  updated_at: When the package's indexed metadata last changed, or null if unknown
+  removed_at: When the repository stopped listing this version, or null while it is listed
   package: Package identifier (legacy)
   repositoryTier: Package repository tier (legacy)
   sileoDepiction: Package depiction for Sileo (legacy)
@@ -142,6 +146,8 @@ nullables:
   - section
   - tags
   - installed_size
+  - updated_at
+  - removed_at
 deprecated:
   - package
   - repositoryTier
