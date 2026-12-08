@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "api"
-version = "2.4.45"
+version = "2.4.46"
 dependencies = [
  "anyhow",
  "axum",
