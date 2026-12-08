@@ -2,24 +2,42 @@ use crate::{
 	helpers::{pg_client, responses, row_to_value},
 	utility::{api_endpoint, merge_json},
 };
-use axum::{extract::Path, http::StatusCode, response::IntoResponse};
+use axum::{
+	extract::{Path, Query},
+	http::StatusCode,
+	response::IntoResponse,
+};
+use serde::Deserialize;
 use serde_json::{json, Value};
 
-pub async fn lookup(package: Path<String>) -> impl IntoResponse {
+#[derive(Deserialize)]
+pub struct LookupParams {
+	latest: Option<bool>,
+}
+
+/// Every visible copy of a package, best first: latest versions, then the
+/// most trusted repository. latest=true drops older versions.
+pub async fn lookup(package: Path<String>, params: Query<LookupParams>) -> impl IntoResponse {
+	let latest_only = params.latest.unwrap_or(false);
+
 	let packages = match pg_client().await {
 		Ok(pg_client) => {
 			match pg_client
 				.query(
 					"
-                        SELECT * FROM package
-                        WHERE
-                            visible = true
-                            AND package_id = $1
-                        ORDER BY
-                            latest_version DESC,
-                            quality ASC
-                    ",
-					&[&package.to_string()],
+					SELECT * FROM package
+					WHERE
+						visible = true
+						AND package_id = $1
+						AND ($2 = false OR latest_version = true)
+					ORDER BY
+						latest_version DESC,
+						quality ASC,
+						(architecture = 'iphoneos-arm64') DESC,
+						repository_id,
+						architecture
+					",
+					&[&package.to_string(), &latest_only],
 				)
 				.await
 			{
@@ -52,14 +70,14 @@ pub async fn lookup(package: Path<String>) -> impl IntoResponse {
 			.iter()
 			.map(|row| {
 				let id: String = row.get("repository_id");
-				return merge_json(
+				merge_json(
 					row_to_value(row),
 					json!({
 						"refs": {
 							"repo": format!("{}/jailbreak/repository/{}", api_endpoint(), id)
 						}
 					}),
-				);
+				)
 			})
 			.collect::<Vec<Value>>(),
 		packages.len(),
