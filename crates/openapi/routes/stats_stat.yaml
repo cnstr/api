@@ -8,7 +8,7 @@
     parameters:
       - name: metric
         in: query
-        description: downloads and packages (distinct packages downloaded) come from download events. indexed_packages and indexed_repositories count the index and ignore range.
+        description: The number to return. Downloads and packages (distinct packages downloaded) come from download events; indexed packages and indexed repositories count the index and ignore the range.
         required: true
         schema:
           type: string
@@ -40,7 +40,7 @@
       - name: package
         in: query
         description: Only count downloads of this package
-        example: com.amywhile.aemulo
+        example: com.ryannair05.cylinder
         required: false
         schema:
           type: string

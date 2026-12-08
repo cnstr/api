@@ -1,7 +1,7 @@
 /jailbreak/package/search:
   get:
     summary: Package Search
-    description: Retrieve an indexed package using a search query
+    description: Search packages by name, identifier, description, author and section, tolerating prefixes and typos. Results are ranked by relevance, popularity and repository tier, with one result per package; architectures lists every architecture it is available for.
     operationId: package-search
     tags:
       - search
@@ -9,7 +9,7 @@
       - name: q
         in: query
         description: The search query
-        example: mypackage
+        example: cylinder
         required: true
         schema:
           type: string
@@ -40,10 +40,10 @@
             schema:
               type: object
               properties:
-                message:
+                status:
                   type: string
                   enum:
-                    - 200 Successful
+                    - 200 OK
                 date:
                   type: string
                   format: date-time

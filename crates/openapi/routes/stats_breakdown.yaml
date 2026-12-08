@@ -53,7 +53,7 @@
       - name: package
         in: query
         description: Only count downloads of this package
-        example: com.amywhile.aemulo
+        example: com.ryannair05.cylinder
         required: false
         schema:
           type: string
@@ -90,16 +90,16 @@
                     groups:
                       type: array
                       items:
-                      type: object
-                      properties:
-                        key:
-                          type: string
-                          description: Stable identifier (repository slug, package ID or raw value). "unknown" and "other" are reserved.
-                        label:
-                          type: string
-                          description: Display name
-                        value:
-                          type: integer
+                        type: object
+                        properties:
+                          key:
+                            type: string
+                            description: Stable identifier (repository slug, package ID or raw value). "unknown" and "other" are reserved.
+                          label:
+                            type: string
+                            description: Display name
+                          value:
+                            type: integer
       '400':
         description: 'Bad Request'
         content:

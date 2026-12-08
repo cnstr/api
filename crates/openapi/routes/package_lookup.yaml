@@ -9,10 +9,17 @@
       - name: packageId
         in: path
         description: The packageId to lookup
-        example: com.mycompany.mypackage
+        example: com.ryannair05.cylinder
         required: true
         schema:
           type: string
+      - name: latest
+        in: query
+        description: Only return each package's latest version
+        required: false
+        schema:
+          type: boolean
+          default: false
     responses:
       '200':
         description: 'OK'
@@ -21,10 +28,10 @@
             schema:
               type: object
               properties:
-                message:
+                status:
                   type: string
                   enum:
-                    - 200 Successful
+                    - 200 OK
                 date:
                   type: string
                   format: date-time

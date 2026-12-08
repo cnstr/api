@@ -1,7 +1,7 @@
 /jailbreak/repository/{repositorySlug}/packages:
   get:
     summary: Repository Packages
-    description: Retrieve a repository's packages by its slug
+    description: Retrieve a repository's packages by its slug or alias, in any case. Every version is returned unless latest is set.
     operationId: repository-packages
     tags:
       - lookup
@@ -9,10 +9,17 @@
       - name: repositorySlug
         in: path
         description: The slug to lookup
-        example: myrepo
+        example: chariz
         required: true
         schema:
           type: string
+      - name: latest
+        in: query
+        description: Only return each package's latest version
+        required: false
+        schema:
+          type: boolean
+          default: false
     responses:
       '200':
         description: 'OK'
@@ -21,10 +28,10 @@
             schema:
               type: object
               properties:
-                message:
+                status:
                   type: string
                   enum:
-                    - 200 Successful
+                    - 200 OK
                 date:
                   type: string
                   format: date-time

@@ -1,8 +1,10 @@
 ---
 schema_name: NotFoundRequest
 schema:
-  message: 404 Not Found
-  date: '2023-01-04T20:34:05.627525+00:00'
+  status: 404 Not Found
+  date: '2026-12-08T08:34:05.627525+00:00'
+  error: Package not found
 descriptions:
-  message: The HTTP status code for the error
+  status: The HTTP status code and reason
   date: The date and time of the error
+  error: What could not be found

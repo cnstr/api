@@ -9,7 +9,7 @@
       - name: uris
         in: query
         description: Multiple comma-separated repository URIs to check.
-        example: mymaliciousrepo.com,mymaliciousrepo2.com
+        example: repo.chariz.com,havoc.app
         schema:
           type: string
     responses:
@@ -20,10 +20,10 @@
             schema:
               type: object
               properties:
-                message:
+                status:
                   type: string
                   enum:
-                    - 200 Successful
+                    - 200 OK
                 date:
                   type: string
                   format: date-time

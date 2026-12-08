@@ -1,7 +1,7 @@
 /jailbreak/repository/{repositorySlug}:
   get:
     summary: Repository Lookup
-    description: Retrieve a repository's metadata by its slug
+    description: Retrieve a repository by its slug or alias, in any case. The returned id is the canonical slug.
     operationId: repository-lookup
     tags:
       - lookup
@@ -9,7 +9,7 @@
       - name: repositorySlug
         in: path
         description: The slug to lookup
-        example: myrepo
+        example: Chariz
         required: true
         schema:
           type: string
@@ -21,10 +21,10 @@
             schema:
               type: object
               properties:
-                message:
+                status:
                   type: string
                   enum:
-                    - 200 Successful
+                    - 200 OK
                 date:
                   type: string
                   format: date-time
