@@ -1,0 +1,82 @@
+/activity/runs:
+  get:
+    summary: Indexing Runs
+    description: Recent indexing runs, newest first. A run that never finished and started over two hours ago is reported as abandoned.
+    operationId: activity-runs
+    tags:
+      - activity
+    parameters:
+      - name: limit
+        in: query
+        description: Maximum number of runs to return
+        required: false
+        schema:
+          type: integer
+          default: 24
+          minimum: 1
+          maximum: 168
+    responses:
+      '200':
+        description: 'OK'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - 200 OK
+                date:
+                  type: string
+                  format: date-time
+                count:
+                  type: integer
+                  minimum: 0
+                data:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        description: Run identifier
+                      version:
+                        type: string
+                        description: Indexer version
+                      started_at:
+                        type: string
+                        format: date-time
+                        description: When the run started
+                      finished_at:
+                        type: string
+                        format: date-time
+                        nullable: true
+                        description: When the run finished, or null while running
+                      status:
+                        type: string
+                        description: running, succeeded, failed or abandoned
+                      repositories_updated:
+                        type: integer
+                        description: Repositories whose packages changed
+                      repositories_unchanged:
+                        type: integer
+                        description: Repositories checked with no package changes
+                      repositories_failed:
+                        type: integer
+                        description: Repositories that could not be indexed
+                      packages_added:
+                        type: integer
+                        description: Packages that appeared
+                      packages_updated:
+                        type: integer
+                        description: Packages with a new latest version
+                      packages_removed:
+                        type: integer
+                        description: Packages that were removed
+      '400':
+        description: 'Bad Request'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadRequest'

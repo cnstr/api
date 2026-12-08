@@ -85,6 +85,11 @@ async fn main() {
 			"/v2/jailbreak/repository/:repository/packages",
 			get(routes::repository::packages),
 		)
+		.route("/v2/jailbreak/package/ids", get(routes::package::ids))
+		.route("/v2/jailbreak/repository/slugs", get(routes::repository::slugs))
+		.route("/v2/activity/runs", get(routes::activity::runs))
+		.route("/v2/activity/changes", get(routes::activity::changes))
+		.route("/v2/activity/failures", get(routes::activity::failures))
 		.route("/v2/stats/stat", get(routes::stats::stat))
 		.route("/v2/stats/breakdown", get(routes::stats::breakdown))
 		.route("/v2/stats/timeseries", get(routes::stats::timeseries))

@@ -1,0 +1,114 @@
+/activity/changes:
+  get:
+    summary: Package Changes
+    description: Packages added, updated (new latest version) or removed, newest first. Follow refs.nextPage for older changes. Kept for 90 days.
+    operationId: activity-changes
+    tags:
+      - activity
+    parameters:
+      - name: repository
+        in: query
+        description: Only changes in this repository (slug or alias)
+        example: chariz
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        description: Only changes of this kind
+        required: false
+        schema:
+          type: string
+          enum:
+            - added
+            - updated
+            - removed
+      - name: before
+        in: query
+        description: Return changes older than this change id, normally taken from refs.nextPage
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        description: Maximum number of changes to return
+        required: false
+        schema:
+          type: integer
+          default: 50
+          minimum: 1
+          maximum: 200
+    responses:
+      '200':
+        description: 'OK'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - 200 OK
+                date:
+                  type: string
+                  format: date-time
+                refs:
+                  type: object
+                  properties:
+                    nextPage:
+                      type: string
+                      format: uri
+                      nullable: true
+                count:
+                  type: integer
+                  minimum: 0
+                data:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                        description: Change identifier
+                      recorded_at:
+                        type: string
+                        format: date-time
+                        description: When the change was seen
+                      kind:
+                        type: string
+                        description: added, updated or removed
+                      package_id:
+                        type: string
+                        description: Package identifier
+                      name:
+                        type: string
+                        nullable: true
+                        description: Package name
+                      old_version:
+                        type: string
+                        nullable: true
+                        description: Previous latest version, null when added
+                      new_version:
+                        type: string
+                        nullable: true
+                        description: New latest version, null when removed
+                      repository_id:
+                        type: string
+                        description: Repository slug
+                      repository_name:
+                        type: string
+                        nullable: true
+                        description: Repository name
+      '400':
+        description: 'Bad Request'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadRequest'
+      '404':
+        description: 'Repository not found'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotFoundRequest'

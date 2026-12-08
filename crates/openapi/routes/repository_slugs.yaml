@@ -1,0 +1,38 @@
+/jailbreak/repository/slugs:
+  get:
+    summary: Repository Slugs
+    description: Every visible repository slug, for sitemaps and crawlers
+    operationId: repository-slugs
+    tags:
+      - lookup
+    responses:
+      '200':
+        description: 'OK'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - 200 OK
+                date:
+                  type: string
+                  format: date-time
+                count:
+                  type: integer
+                  minimum: 0
+                data:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      slug:
+                        type: string
+                        description: Repository slug
+                      updated_at:
+                        type: string
+                        format: date-time
+                        nullable: true
+                        description: When any of the repository's packages last changed, or null if unknown

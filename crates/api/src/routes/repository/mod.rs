@@ -1,3 +1,4 @@
+mod slugs;
 mod lookup;
 mod packages;
 mod ranking;
@@ -9,3 +10,4 @@ pub use self::packages::*;
 pub use self::ranking::*;
 pub use self::safety::*;
 pub use self::search::*;
+pub use self::slugs::*;

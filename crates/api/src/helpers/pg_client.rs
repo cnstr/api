@@ -128,6 +128,12 @@ pub fn row_to_value(row: &Row) -> Value {
 			Type::TEXT | Type::VARCHAR => row
 				.get::<usize, Option<String>>(i)
 				.map_or(Value::Null, Into::into),
+			Type::TIMESTAMPTZ => row
+				.get::<usize, Option<chrono::DateTime<chrono::Utc>>>(i)
+				.map_or(Value::Null, |time| time.to_rfc3339().into()),
+			Type::TIMESTAMP => row
+				.get::<usize, Option<chrono::NaiveDateTime>>(i)
+				.map_or(Value::Null, |time| time.and_utc().to_rfc3339().into()),
 			Type::TEXT_ARRAY | Type::VARCHAR_ARRAY => row
 				.get::<usize, Option<Vec<String>>>(i)
 				.map_or(Value::Null, Into::into),

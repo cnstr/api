@@ -1,0 +1,49 @@
+/activity/failures:
+  get:
+    summary: Failing Repositories
+    description: Repositories that have failed every run for at least three hours. Failure reasons are categories, not raw errors.
+    operationId: activity-failures
+    tags:
+      - activity
+    responses:
+      '200':
+        description: 'OK'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - 200 OK
+                date:
+                  type: string
+                  format: date-time
+                count:
+                  type: integer
+                  minimum: 0
+                data:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      slug:
+                        type: string
+                        description: Repository slug
+                      name:
+                        type: string
+                        nullable: true
+                        description: Repository name
+                      failure:
+                        type: string
+                        description: release_unavailable, release_invalid, packages_unavailable, packages_invalid or other
+                      failing_since:
+                        type: string
+                        format: date-time
+                        description: First failure since the last success, at most 30 days ago
+                      last_success_at:
+                        type: string
+                        format: date-time
+                        nullable: true
+                        description: Last successful run within 30 days, or null

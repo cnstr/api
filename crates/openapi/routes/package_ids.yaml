@@ -1,0 +1,71 @@
+/jailbreak/package/ids:
+  get:
+    summary: Package IDs
+    description: Every visible package ID once, in order, for sitemaps and crawlers. Follow refs.nextPage until it is null.
+    operationId: package-ids
+    tags:
+      - lookup
+    parameters:
+      - name: after
+        in: query
+        description: Return IDs after this one, normally taken from refs.nextPage
+        example: com.ryannair05.cylinder
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: Maximum number of IDs to return
+        required: false
+        schema:
+          type: integer
+          default: 5000
+          minimum: 1
+          maximum: 10000
+    responses:
+      '200':
+        description: 'OK'
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - 200 OK
+                date:
+                  type: string
+                  format: date-time
+                refs:
+                  type: object
+                  properties:
+                    nextPage:
+                      type: string
+                      format: uri
+                      nullable: true
+                count:
+                  type: integer
+                  minimum: 0
+                data:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      package_id:
+                        type: string
+                        description: Package identifier
+                      repository_id:
+                        type: string
+                        description: Slug of the repository search and lookup pick first
+                      updated_at:
+                        type: string
+                        format: date-time
+                        nullable: true
+                        description: When the package last changed, or null if unknown
+      '400':
+        description: 'Bad Request'
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadRequest'
