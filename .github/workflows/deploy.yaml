@@ -7,25 +7,13 @@ on:
 jobs:
   build:
     name: Build
-    runs-on: self-hosted
+    runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
-      id-token: write
       packages: write
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
-
-      - name: Import secrets
-        id: secrets
-        uses: hashicorp/vault-action@v2
-        with:
-          method: 'jwt'
-          url: ${{ vars.HASHICORP_VAULT_URL }}
-          role: ${{ vars.HASHICORP_VAULT_ROLE }}
-          jwtGithubAudience: ${{ vars.HASHICORP_VAULT_AUD }}
-          secrets: |
-            kv/data/canister/api *
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -60,13 +48,11 @@ jobs:
           cache-to: type=registry,ref=ghcr.io/cnstr/api-cache,compression=zstd
           cache-from: type=registry,ref=ghcr.io/cnstr/api-cache
           build-args: |
-            CANISTER_META_NAME=${{ steps.secrets.outputs.CANISTER_META_NAME }}
-            CANISTER_META_DESC=${{ steps.secrets.outputs.CANISTER_META_DESC }}
-            CANISTER_META_EMAIL=${{ steps.secrets.outputs.CANISTER_META_EMAIL }}
-            CANISTER_META_COPYRIGHT=${{ steps.secrets.outputs.CANISTER_META_COPYRIGHT }}
-            CANISTER_API_ENDPOINT=${{ steps.secrets.outputs.CANISTER_API_ENDPOINT }}
-            CANISTER_OPENAPI_ID=${{ steps.secrets.outputs.CANISTER_OPENAPI_ID }}
-            CANISTER_OPENAPI_TOKEN=${{ steps.secrets.outputs.CANISTER_OPENAPI_TOKEN }}
+            CANISTER_META_NAME=Canister
+            CANISTER_META_DESC=A high-speed search engine for APT software packages.
+            CANISTER_META_EMAIL=support@canister.me
+            CANISTER_META_COPYRIGHT=Aarnav Tale (c) {year}
+            CANISTER_API_ENDPOINT=https://api.canister.me/v2
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
