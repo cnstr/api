@@ -11,10 +11,8 @@ pub struct RuntimeConfig {
 
 	pub piracy_url: String,
 	pub database_url: String,
-	pub typesense_url: String,
 	pub vector_url: String,
 
-	pub typesense_api_key: String,
 	pub sentry_dsn: String,
 }
 
@@ -32,10 +30,8 @@ pub fn load_runtime_config() -> RuntimeConfig {
 
 		piracy_url: env_or_die("CANISTER_PIRACY_URL"),
 		database_url: env_or_die("CANISTER_DATABASE_URL"),
-		typesense_url: env_or_die("CANISTER_TYPESENSE_URL"),
 		vector_url: env_or_die("CANISTER_VECTOR_URL"),
 
-		typesense_api_key: env_or_die("CANISTER_TYPESENSE_API_KEY"),
 		sentry_dsn: env_or_die("CANISTER_SENTRY_DSN"),
 	}
 }

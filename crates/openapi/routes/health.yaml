@@ -33,9 +33,6 @@
                         healthy:
                           type: boolean
                           example: true
-                        typesense_healthy:
-                          type: boolean
-                          example: true
                         postgres_healthy:
                           type: boolean
                           example: true

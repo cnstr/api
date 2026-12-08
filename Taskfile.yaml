@@ -16,9 +16,7 @@ tasks:
       CANISTER_PRIVACY_UPDATED: '2022-03-25'
       CANISTER_PIRACY_URL: 'https://source.canister.me/piracy-repositories.json'
       CANISTER_DATABASE_URL: 'postgres://cnstr:pg@localhost:5432/cnstr'
-      CANISTER_TYPESENSE_URL: 'http://localhost:8108'
       CANISTER_VECTOR_URL: 'http://localhost:8687'
-      CANISTER_TYPESENSE_API_KEY: 'typesense'
       CANISTER_SENTRY_DSN: 'https://c149c72f266f4c6bad4f64094872d4df@o982840.ingest.sentry.io/4504533738848256'
       RUST_BACKTRACE: '1'
     cmds:
