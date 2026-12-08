@@ -14,10 +14,12 @@ use std::{
 };
 
 mod breakdown;
+mod devices;
 mod stat;
 mod timeseries;
 
 pub use self::breakdown::*;
+use self::devices::device_name;
 pub use self::stat::*;
 pub use self::timeseries::*;
 
@@ -171,15 +173,16 @@ impl Dimension {
 		}
 	}
 
-	/// Column in download_facts_hourly. Only these fixed names are ever
-	/// formatted into SQL.
+	/// Expression over download_facts_hourly. Only these fixed strings are
+	/// ever formatted into SQL. Clients report some values in varying case
+	/// (procursus, Procursus), so those are folded here.
 	fn column(self) -> &'static str {
 		match self {
 			Dimension::Repository => "repository",
 			Dimension::Package => "package_id",
-			Dimension::Client => "client",
-			Dimension::Jailbreak => "jailbreak",
-			Dimension::Distribution => "distribution",
+			Dimension::Client => "lower(client)",
+			Dimension::Jailbreak => "lower(jailbreak)",
+			Dimension::Distribution => "lower(distribution)",
 			Dimension::Architecture => "architecture",
 			Dimension::IosVersion => "ios_version",
 			Dimension::Device => "device",
@@ -419,9 +422,14 @@ async fn resolve_labels(
 		_ => {
 			for raw in raw_keys {
 				let value = raw.trim();
+				let label = match dimension {
+					Dimension::Device => device_name(value).unwrap_or(value),
+					_ => value,
+				};
+
 				let entry = match value {
 					"" | "unknown" | "none" => ("unknown".to_string(), "Unknown".to_string()),
-					_ => (value.to_string(), value.to_string()),
+					_ => (value.to_string(), label.to_string()),
 				};
 
 				labels.insert(raw.clone(), entry);
